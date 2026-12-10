@@ -1,7 +1,48 @@
 # Classification multimodale de produits e-commerce (Rakuten France)
 
-Rattrapage MD5 - modules **B1 (Computer Vision : ViT)** et **B2 (NLP)**.
+**Rattrapage MD5 - Rime Benzouine** - modules **B1 (Computer Vision : ViT)** et **B2 (NLP)**.
+Challenge ENS n°35 : prédire la catégorie (`prdtypecode`, 27 classes) d'un produit à partir de sa désignation, de sa description et de son image.
 Le même découpage stratifié train/val/test (`data/splits.csv`) est utilisé par B1 et B2.
+
+## Résultats en un coup d'oeil (test : 3 000 produits)
+
+| Modèle | Modalité | F1 pondéré | F1 macro | Accuracy |
+|---|---|---|---|---|
+| TF-IDF (1-2 grammes) + régression logistique | texte | 0,774 | 0,761 | 0,775 |
+| **CamemBERT** (max_length 128) | texte | **0,814** | 0,779 | 0,819 |
+| ResNet-50 (baseline) | image | 0,622 | 0,574 | 0,626 |
+| **ViT-B/16** (fine-tuné) | image | 0,643 | 0,594 | 0,647 |
+
+![Comparaison des modèles](reports/figures/comparaison_modeles.png)
+
+Points marquants :
+- Le texte est nettement plus informatif que l'image (0,81 contre 0,64). Sans description, l'accuracy du TF-IDF tombe de 0,826 à 0,683.
+- Le ViT dépasse le ResNet-50 sur 19 classes sur 27 (gains : 2220 +0,14, 1940 +0,12, 2522 +0,07 ; pertes : 2905 -0,10, 60 -0,05, 1320 -0,04).
+- CamemBERT ne gagne que +0,04 de F1 pondéré sur le TF-IDF mais corrige beaucoup de classes proches ; la classe 1180 reste à F1 = 0 (très rare).
+
+### F1 par classe
+
+![F1 par classe](reports/figures/f1_par_classe.png)
+
+### Courbes d'apprentissage
+
+![Courbes](reports/figures/courbes.png)
+
+## Méthode
+
+### Découpage commun
+Sous-échantillon de 20 000 produits, split 70/15/15 stratifié (graine 42) : 14 000 train / 3 000 val / 3 000 test. Le test n'est utilisé qu'une fois, après sélection du meilleur epoch sur la validation.
+
+### B2 - NLP
+- Nettoyage : suppression du HTML et des entités, correction des caractères mal encodés, descriptions vides remplacées par la désignation.
+- Baseline : TF-IDF (1-2 grammes, sublinéaire, 200 000 attributs) + régression logistique (C=10, classes équilibrées), avec les termes les plus discriminants par classe.
+- CamemBERT : `max_length=128` (choisi avec la distribution des longueurs en tokens : médiane 83, p95 452 ; 39,9 % des textes sont tronqués), 4 epochs, lr 3e-5, fp16, perte pondérée (poids ∝ fréquence^-0,5) et label smoothing 0,1.
+
+### B1 - Vision
+- ResNet-50 : lr 1e-3 sur la tête, 1e-4 sur le backbone, 8 epochs, warmup 5 % puis cosinus.
+- ViT-B/16 (`google/vit-base-patch16-224`) : layer-wise LR decay 0,75, lr 3e-5, weight decay 0,05, 8 epochs, warmup 10 %.
+- Mêmes augmentations et mêmes données pour les deux modèles, afin que la comparaison soit équitable.
+- Interprétation : attention rollout sur 8 images, et analyse de 20 images mal classées.
 
 ## Installation
 
