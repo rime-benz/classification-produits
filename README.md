@@ -1,6 +1,6 @@
 # Classification multimodale de produits e-commerce (Rakuten France)
 
-**Modules **B1 (Computer Vision : ViT)** et **B2 (NLP)**.
+Modules **B1 (Computer Vision : ViT)** et **B2 (NLP)**.
 Challenge ENS n°35 : prédire la catégorie (`prdtypecode`, 27 classes) d'un produit à partir de sa désignation, de sa description et de son image.
 Le même découpage stratifié train/val/test (`data/splits.csv`) est utilisé par B1 et B2.
 
