@@ -1,0 +1,43 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[provide=*,french]{babel}
+\usepackage[a4paper,margin=2.6cm,top=2.7cm,bottom=2.6cm]{geometry}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs,array,tabularx}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{caption}
+\usepackage{textcomp}
+\setlist[itemize]{leftmargin=1.6em,itemsep=3pt,topsep=4pt}
+\captionsetup{font=small,labelfont=bf}
+\titleformat{\section}{\Large\bfseries}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\large\bfseries}{\thesubsection}{0.8em}{}
+\titlespacing*{\section}{0pt}{16pt}{8pt}
+\titlespacing*{\subsection}{0pt}{12pt}{5pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\renewcommand{\headrulewidth}{0.5pt}
+\newcommand{\entete}[1]{%
+  \pagestyle{fancy}\fancyhf{}%
+  \fancyhead[L]{\small\itshape\MakeUppercase{#1}}%
+  \fancyfoot[C]{\thepage}%
+  \fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\thepage}\renewcommand{\headrulewidth}{0pt}}}
+\newcommand{\pagetitre}[3]{%
+  \begin{titlepage}\thispagestyle{empty}\centering
+  \vspace*{5.5cm}
+  {\rule{\textwidth}{0.8pt}\par\vspace{0.6cm}
+  {\Huge\bfseries #1\par}\vspace{0.4cm}
+  {\Large #2\par}\vspace{0.6cm}
+  \rule{\textwidth}{0.8pt}\par}
+  \vspace{2.2cm}
+  {\LARGE Rime Benzouine\par}
+  \vspace{0.6cm}
+  {\large #3\par}
+  \vfill
+  {\large Décembre 2026}
+  \end{titlepage}}
+\newcommand{\cl}[1]{\textbf{#1}}

@@ -1,0 +1,113 @@
+\input{preamble}
+\begin{document}
+\pagetitre{Classification de produits e-commerce}{Module B1 -- Vision par ordinateur}{Données Rakuten France (challenge ENS n°35)}
+\entete{Rapport B1. Vision par ordinateur}
+\setcounter{page}{2}
+
+\section{Données}
+J'utilise les mêmes 20\,000 produits et le même découpage stratifié que pour B2 (14\,000 / 3\,000 / 3\,000, graine 42, 27 classes). 84\,916 produits du jeu d'entraînement ont leur image, et aucune image ne manque dans l'échantillon. Le test (3\,000 images) n'est utilisé qu'une fois, à la fin. Les photos sont de qualité très variable : fond blanc ou décor, objets multiples, couvertures de livres, jeux et revues.
+
+\section{Protocole commun aux deux modèles}
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+Élément & Choix\\
+\midrule
+Prétraitement & redimensionnement 224$\times$224 ; normalisation ImageNet pour ResNet, moyenne et écart-type 0,5 pour le ViT de Google\\
+Augmentations & RandomResizedCrop (échelle 0,6--1), flip horizontal, ColorJitter 0,2 ; pas de flip vertical (orientation des produits)\\
+Déséquilibre & perte pondérée (inverse de la racine de la fréquence), label smoothing 0,1, découpage stratifié, F1 macro suivi en plus de l'accuracy\\
+Optimisation & AdamW, échauffement (5\,\% ResNet, 10\,\% ViT) puis décroissance en cosinus, précision mixte, 8 époques, époque retenue sur le F1 pondéré de validation\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Baseline ResNet-50}
+ResNet-50 pré-entraîné sur ImageNet, dernière couche remplacée par 27 sorties ; taux d'apprentissage 1e-3 pour la tête et 1e-4 pour le backbone, batch 64. Sur le test : \textbf{F1 pondéré 0,622, F1 macro 0,574, accuracy 0,626}. La validation plafonne dès la 4\textsuperscript{e} époque (F1 d'environ 0,61) alors que la perte d'entraînement continue de baisser (de 2,49 à 0,97) : le modèle commence à surapprendre, d'où le choix de la meilleure époque sur la validation.
+
+\begin{figure}[ht]
+\centering\includegraphics[width=0.78\textwidth]{../figures/courbes.png}
+\caption{À gauche, ResNet-50 : perte d'entraînement et F1 de validation. À droite, CamemBERT (voir B2).}
+\end{figure}
+
+\section{ViT-B/16}
+J'utilise \texttt{google/vit-base-patch16-224} (environ 86 millions de paramètres contre 25 pour ResNet-50) avec une tête à 27 sorties : batch 32, taux d'apprentissage 3e-5, \textbf{décroissance du taux par couche de 0,75} (les couches basses, déjà génériques, bougent peu ; la tête apprend au taux plein), weight decay 0,05, 8 époques. Le taux est volontairement faible : un ViT affiné avec un taux de CNN diverge facilement. Une époque dure environ 3 minutes sur GPU T4. Le F1 de validation progresse de 0,52 à 0,64 sur les 6 premières époques puis se stabilise, et je retiens le meilleur point.
+
+Sur le test : \textbf{F1 pondéré 0,643, F1 macro 0,594, accuracy 0,647}.
+
+\section{Comparaison et analyse par classe}
+\begin{figure}[ht]
+\centering\includegraphics[width=0.72\textwidth]{../figures/comparaison_modeles.png}
+\caption{Les quatre modèles sur le même jeu de test (B1 et B2).}
+\end{figure}
+Le ViT dépasse le ResNet-50 de 2,1 points de F1 pondéré et de 2,0 points de F1 macro, et progresse sur 19 classes sur 27. Plus gros gains : 2220 (+0,14), 1940 (+0,12), 2522 (+0,07). Reculs : 2905 ($-$0,10), 60 ($-$0,05), 1320 ($-$0,04). L'écart reste modeste au regard du coût (3,4 fois plus de paramètres), et une seule graine ne permet pas de conclure classe par classe.
+
+\begin{figure}[ht]
+\centering\includegraphics[width=0.72\textwidth]{../figures/matrice_vit.png}
+\caption{Matrice de confusion du ViT sur le test, normalisée par ligne.}
+\end{figure}
+La diagonale est moins marquée que pour le texte. La plus grosse confusion est 1280 (jouets) prédit 1300 (modélisme) : 36 produits sur 172, deux univers de jouets d'aspect proche. Viennent ensuite les livres (10 prédit 2705 : 26 sur 110 ; 10 prédit 2403 : 15), les revues et lots de livres qui se confondent entre eux (2280 prédit 2403 : 16 ; 2403 prédit 2280 : 15) et le mobilier d'intérieur pris pour du mobilier de jardin (1560 prédit 2582 : 18 sur 179).
+
+Classes les mieux reconnues par le ViT : 1160 (F1 0,92), 2583 (0,84, la plus grosse classe), 1920 (0,80), 2280 et 2705 (environ 0,78). Classes les plus difficiles : \textbf{1180 (0,30), 1281 (0,32), 50 (0,40), 2582 (0,42), 1280 (0,47), 2585 (0,47)}, des catégories visuellement proches (jeux, jouets, figurines, équipement de jardin) que seule la description permet de départager. Le texte atteint 0,97 sur 2583 mais 0 sur 1180 : la classe 1180 est difficile pour les deux modalités.
+
+\begin{figure}[ht]
+\centering\includegraphics[width=0.62\textwidth]{../figures/f1_par_classe.png}
+\caption{F1 par classe sur le test : CamemBERT (texte) et ViT (image). Seules 1160 et 2705 sont mieux reconnues par l'image ; la classe 1180 n'est détectée que par le ViT (F1 de 0,30 contre 0).}
+\end{figure}
+
+CamemBERT dépasse le ViT de 17 points de F1 pondéré (0,814 contre 0,643). L'image seule ne suffit pas pour ce catalogue ; elle est en revanche complémentaire pour les produits sans description (environ 36\,\% du jeu).
+
+\section{Analyse de 20 images mal classées}
+Le script \texttt{src/vision/error\_analysis.py} produit une planche numérotée de 20 erreurs du ViT : les 10 premières sont des erreurs à forte confiance (0,91 à 0,96), les 10 suivantes sont tirées au hasard (confiance de 0,14 à 0,81). Les codes : 10 livres, 40 jeux vidéo, 50 accessoires de jeu, 60 consoles, 1140 figurines, 1160 cartes, 1280 jouets, 1281 jeux de société, 1302 plein air, 1320 puériculture, 1560 mobilier, 1920 linge de maison, 2060 décoration, 2220 animalerie, 2280 revues, 2403 lots de livres, 2462 jeux d'occasion, 2522 papeterie, 2582 mobilier de jardin, 2583 piscine, 2705 livres.
+
+{\footnotesize\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\textwidth}{@{}r l c X@{}}
+\toprule
+\# & Réel $\to$ prédit & Conf. & Ce que montre l'image et diagnostic\\
+\midrule
+1 & 1920 $\to$ 2060 & 0,96 & Guirlande lumineuse de Noël : la prédiction « décoration » est plus plausible que l'étiquette\\
+2 & 1560 $\to$ 2060 & 0,96 & Lampe de culture à LED : objet d'éclairage, étiquette atypique\\
+3 & 2403 $\to$ 2705 & 0,96 & Couverture de livre : lot de livres et livre simple sont indiscernables à l'image\\
+4 & 10 $\to$ 2705 & 0,95 & Guide Michelin Aquitaine : livre neuf ou d'occasion, même apparence\\
+5 & 1320 $\to$ 1560 & 0,94 & Matelas blanc : puériculture ou mobilier selon l'usage, non visible\\
+6 & 1281 $\to$ 1160 & 0,92 & Carte à jouer ou à collectionner : proche des cartes de 1160\\
+7 & 2280 $\to$ 2705 & 0,92 & Couverture d'une revue savante qui ressemble à un livre\\
+8 & 40 $\to$ 50 & 0,91 & Manettes de console : accessoire plutôt que jeu\\
+9 & 10 $\to$ 2705 & 0,91 & Couverture d'un manuel de psychologie : livre, même confusion que 4\\
+10 & 2522 $\to$ 2583 & 0,91 & Boîte blanche générique sur fond blanc, sans indice de catégorie\\
+11 & 1560 $\to$ 1301 & 0,14 & Image minuscule, presque vide : aucune information visuelle\\
+12 & 50 $\to$ 1302 & 0,37 & Support de téléphone avec manette : objet hybride\\
+13 & 1140 $\to$ 2462 & 0,55 & Boîte de collection avec figurine et livret : classes voisines\\
+14 & 1280 $\to$ 2583 & 0,62 & Cylindre bleu en plastique : forme de seau, confondu avec la piscine\\
+15 & 1302 $\to$ 2583 & 0,38 & Bracelet de montre bleu : étiquette 1302 incohérente avec l'image\\
+16 & 2220 $\to$ 1320 & 0,59 & Pull à capuche pour animal : confondu avec un vêtement de bébé\\
+17 & 2462 $\to$ 2583 & 0,31 & Console avec manette : prédiction aberrante à faible confiance\\
+18 & 1560 $\to$ 2582 & 0,69 & Nappe marron : textile de maison classé comme mobilier\\
+19 & 10 $\to$ 2705 & 0,51 & Couverture d'un dictionnaire : même confusion livre neuf / occasion\\
+20 & 1140 $\to$ 1320 & 0,81 & Poupée kokeshi : figurine confondue avec un jouet de petite enfance\\
+\bottomrule
+\end{tabularx}}
+
+\textbf{Bilan.} Cinq erreurs (3, 4, 7, 9, 19) sont des couvertures de livres ou de revues classées 2705 : les classes 10, 2403, 2280 et 2705 ne se distinguent pas par l'image, car un livre neuf, un livre d'occasion et une revue ont la même apparence. Neuf cas (5, 6, 8, 12, 13, 14, 16, 18, 20) sont des objets proches entre deux classes voisines ; quatre (1, 2, 15, 17) viennent d'une étiquette discutable ou d'un produit atypique ; deux (10, 11) n'offrent presque aucune information visuelle. Les erreurs à forte confiance (1 à 10) sont donc surtout des ambiguïtés d'étiquetage que le modèle ne peut pas résoudre avec l'image seule ; les erreurs tirées au hasard viennent plus souvent d'objets visuellement proches et de faibles confiances.
+
+\section{Cartes d'attention (attention rollout)}
+Le script \texttt{src/vision/attention.py} génère 8 cartes. La méthode agrège l'attention de toutes les couches en ajoutant l'identité (connexions résiduelles) pour estimer quelles zones de l'image influencent le jeton de classification. Mes observations, de haut en bas sur la planche :
+\begin{itemize}
+\item \textbf{Drone vert} : l'attention se concentre sur le corps et les hélices, bien centrée sur l'objet.
+\item \textbf{Appareil noir sur socle} : l'attention couvre l'objet et déborde sur son socle, avec un halo diffus.
+\item \textbf{Figurines beiges} : le modèle regarde le contour et le volume des figurines, pas le fond.
+\item \textbf{Objets plats colorés} : l'attention forme une bande horizontale étalée qui inclut une partie du fond blanc, ce qui indique une décision peu localisée.
+\item \textbf{Objets rouges et rond noir} : l'attention se porte sur l'élément noir central et sur les bords, moins sur les objets rouges.
+\item \textbf{Tubes de cosmétique} : l'attention suit les tubes, mais le texte « 2 PCS » en haut à gauche attire aussi le modèle.
+\item \textbf{Cartouche de jeu} : l'attention couvre toute la cartouche, étiquette comprise, avec une zone carrée régulière.
+\item \textbf{Disques métalliques en grille} : l'attention dessine un motif périodique centré sur les disques, la répétition de l'objet dominant la carte.
+\end{itemize}
+Dans l'ensemble, le ViT regarde bien l'objet quand il est isolé et contrasté, mais l'attention devient diffuse ou captée par du texte quand l'image est chargée. Le rollout reste une explication approchée, pas une preuve causale.
+
+\section{Limites}
+\begin{itemize}
+\item Une graine, 20\,000 produits et 8 époques : pas d'intervalle de confiance, les petits écarts par classe sont à prendre avec précaution.
+\item La résolution de 224 pixels perd les détails fins, comme le texte sur les emballages.
+\item Piste principale : fusion multimodale du texte et de l'image, puisque les deux modalités se complètent.
+\end{itemize}
+Reproductibilité : \texttt{python -m src.vision.train --model cnn} ou \texttt{vit}, \texttt{error\_analysis}, \texttt{attention} (configuration \texttt{configs/default.yaml}, graine 42).
+\end{document}

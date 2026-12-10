@@ -1,0 +1,113 @@
+\input{preamble}
+\begin{document}
+\pagetitre{Classification de produits e-commerce}{Module B2 -- Traitement automatique du langage}{Données Rakuten France (challenge ENS n°35)}
+\entete{Rapport B2. Traitement automatique du langage}
+\setcounter{page}{2}
+
+\section{Données et découpage}
+Le jeu de données est le Rakuten France Multimodal Product Data Classification : une désignation, une description HTML parfois vide, une image et un code de catégorie parmi 27 classes. J'ai tiré un échantillon stratifié de 20\,000 produits (graine 42) parmi les 84\,916 qui ont leur image, puis un découpage stratifié 70/15/15 : 14\,000 produits d'entraînement, 3\,000 de validation et 3\,000 de test.
+
+Ce découpage (\texttt{data/splits.csv}) est le même pour B1 et B2, donc les modèles texte et image sont comparés sur les mêmes 3\,000 produits de test. Le test n'est utilisé qu'une fois, à la fin ; les choix (époque, hyperparamètres) se font sur la validation.
+
+\section{Nettoyage et normalisation du texte}
+\begin{itemize}
+\item \textbf{HTML} : les entités sont encodées deux fois dans le corpus (par exemple \texttt{\&amp;eacute;}). Je les déséchappe deux fois, puis je retire les balises.
+\item \textbf{Encodage} : réparation des séquences « mojibake » (UTF-8 lu comme du Latin-1) quand elles apparaissent.
+\item \textbf{Normalisation} : espaces, casse et ponctuation pour le TF-IDF ; le Transformer reçoit un texte moins transformé, avec la casse conservée.
+\item \textbf{Descriptions vides} : 1\,074 produits de test sur 3\,000 (36\,\%) n'ont aucune description. Le texte d'entrée est alors la désignation seule ; sinon désignation et description. Aucun produit n'est écarté.
+\end{itemize}
+Avec la baseline, l'accuracy est de 0,826 pour les produits avec description (n = 1\,926) et de 0,683 sans description (n = 1\,074). L'absence de texte est donc la première source d'erreur.
+
+\section{Baseline TF-IDF et régression logistique}
+TF-IDF sur unigrammes et bigrammes (200\,000 caractéristiques au plus, TF sous-linéaire) puis régression logistique (C = 10, \texttt{class\_weight="balanced"}). Résultat sur le test : \textbf{F1 pondéré 0,774, F1 macro 0,761, accuracy 0,775}.
+
+Les termes les plus discriminants par classe (fichier \texttt{top\_terms\_per\_class.csv}) sont, pour la plupart, de vrais indices de catégorie :
+\begin{itemize}
+\item \textbf{2905 (jeux PC)} : « en téléchargement », « windows », « directx », « ram », « configuration requise ». Le vocabulaire technique des fiches de jeux PC suffit à reconnaître la classe.
+\item \textbf{2583 (piscine)} : « piscine », « spa », « pompe », « filtration », « intex ». Le premier terme pèse 17,6, bien plus que les suivants.
+\item \textbf{1160 (cartes à collectionner)} : « carte », « mtg », « magic », « pokemon », « foil », « rare ».
+\item \textbf{1180} : « heroclix », « warhammer », « miniatures », « oop ». Ces termes sont très spécifiques, mais rares, ce qui explique en partie l'échec de CamemBERT sur cette classe (voir plus bas).
+\end{itemize}
+Certains termes sont des artefacts plutôt que des indices. Pour 2280 (revues), les tokens dominants sont « du », « 01 », « 06 », « 04 » : ce sont des fragments de dates (« du 16 au 22/10/2003 »), utiles mais fragiles. Pour 2705 (livres), les mots les plus lourds sont des mots vides (« du », « la », « le », « les », « qui »), c'est-à-dire du texte narratif. Pour 40, « magideal » est le nom d'un vendeur, pas une catégorie ; ce même mot apparaît dans deux de mes erreurs (voir la section 6). Enfin 1300 contient « générique » (poids 17,9) et « 43 », qui renvoient à des références de marque ou de taille.
+
+\section{Fine-tuning de CamemBERT}
+J'utilise \texttt{camembert-base} avec une tête de classification à 27 sorties : 4 époques, batch 32, taux d'apprentissage 3e-5 avec échauffement de 10\,\% puis décroissance linéaire, weight decay 0,01, précision mixte fp16, une seule graine.
+
+\textbf{Longueur de séquence.} Sur le jeu d'entraînement, la longueur moyenne est de 141 tokens, la médiane de 83, le 95\textsuperscript{e} percentile de 452 et le maximum de 2\,221. J'ai fixé \texttt{max\_length = 128}. Cela couvre plus de la moitié des produits en entier et réduit le coût de calcul par rapport à 512, mais environ 40\,\% des textes sont tronqués. La désignation, au début, est conservée : c'est l'information la plus discriminante. C'est un compromis lié au temps de calcul sur GPU T4 ; passer à 256 serait la première piste d'amélioration.
+
+\textbf{Déséquilibre des classes.} Perte pondérée par l'inverse de la racine de la fréquence de classe, label smoothing 0,1, découpage stratifié, évaluation en F1 pondéré et F1 macro. La plus grande classe représente 12\,\% du test (361 produits) et la plus petite compte 27 produits.
+
+\begin{figure}[ht]
+\centering\includegraphics[width=0.78\textwidth]{../figures/courbes.png}
+\caption{Courbes d'entraînement. Pour CamemBERT, le F1 de validation passe de 0,657 à 0,774, 0,803 puis 0,807 : le gain devient faible à la 4\textsuperscript{e} époque, sans signe net de surapprentissage.}
+\end{figure}
+
+\section{Résultats sur le jeu de test}
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+Modèle & F1 pondéré & F1 macro & Accuracy\\
+\midrule
+TF-IDF et régression logistique & 0,774 & 0,761 & 0,775\\
+CamemBERT (\texttt{max\_length} 128) & \textbf{0,814} & \textbf{0,779} & \textbf{0,819}\\
+\bottomrule
+\end{tabular}
+\end{center}
+CamemBERT gagne 4 points de F1 pondéré sur la baseline, mais seulement 1,8 point de F1 macro : l'apport du modèle pré-entraîné porte surtout sur les classes fréquentes. Le surcoût est important (environ 6 minutes d'entraînement sur GPU, contre quelques secondes pour le TF-IDF) pour un gain modéré.
+
+\begin{figure}[ht]
+\centering\includegraphics[width=0.72\textwidth]{../figures/matrice_camembert.png}
+\caption{Matrice de confusion de CamemBERT sur le test, normalisée par ligne : la part de chaque classe réelle prédite dans chaque classe.}
+\end{figure}
+La diagonale est nette. Les confusions les plus fréquentes sont entre livres (2705 prédit 10 pour 23 produits sur 98, et 10 prédit 2705 pour 16 sur 110), entre jeux de société et jouets (1281 prédit 1280 : 16 sur 73) et entre décoration, mobilier de jardin et mobilier (2060 prédit 1560 : 15 sur 176 ; 2582 prédit 1560 : 13 sur 92). Ce sont les familles de classes voisines relevées dans l'analyse des erreurs.
+
+\textbf{F1 par classe (CamemBERT).} Meilleures classes : 2583 (0,97 ; n = 361), 2220 et 2905 (0,95), 1300 (0,94), 1940 (0,93), 1160 (0,91). Classes les plus faibles : \textbf{1180 (F1 = 0,00 sur 27 produits)}, 1281 (0,51 ; rappel 0,40 pour 73 produits), 10 (0,56) et 1140 (0,70). La classe 1180 n'est jamais prédite correctement : ses produits (figurines de jeu) sont absorbés par des classes voisines, et son faible effectif limite l'effet de la pondération.
+
+\begin{figure}[ht]
+\centering\includegraphics[width=0.62\textwidth]{../figures/f1_par_classe.png}
+\caption{F1 par classe sur le test, texte (CamemBERT) et image (ViT). Le texte domine presque partout.}
+\end{figure}
+
+\section{Analyse de 20 erreurs}
+Le script \texttt{src/nlp/error\_analysis.py} tire 20 erreurs du test, au plus une par classe réelle. Le tableau donne le début du texte, la classe réelle, la classe prédite, la confiance du modèle et mon diagnostic. Les classes : 10 livres, 40 jeux vidéo, 50 accessoires de jeu, 60 consoles, 1140 figurines, 1160 cartes, 1280 jouets, 1281 jeux de société, 1300 modélisme, 1302 plein air, 1320 puériculture, 1560 mobilier, 1920 linge de maison, 2060 décoration, 2220 animalerie, 2280 revues, 2403 lots de livres, 2462 jeux d'occasion, 2522 papeterie, 2582 mobilier de jardin, 2583 piscine, 2585 outillage de jardin, 2705 livres.
+
+{\footnotesize\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{@{}r p{3.9cm} c c X@{}}
+\toprule
+\# & Début du texte & Réel $\to$ prédit & Conf. & Diagnostic\\
+\midrule
+1 & Enfants Kid Écriture Magnétique, planche à dessin & 1281 $\to$ 1280 & 0,44 & Jouet éducatif, frontière jouets / jeux\\
+2 & Premio Chicken Barbecue 100 g, lot de 20 & 2220 $\to$ 1940 & 0,58 & Friandise pour animaux décrite avec du vocabulaire alimentaire\\
+3 & Pierre-Yves Trémois, L'Himalaya, brochure & 10 $\to$ 2403 & 0,70 & Titre seul, livres voisins\\
+4 & Fond plat, pot, horloge murale, bar & 2585 $\to$ 2060 & 0,59 & Le texte dit « horloge murale » : étiquette douteuse\\
+5 & Hamac anti-moustique portable, camping & 1302 $\to$ 2582 & 0,49 & Frontière plein air / jardin\\
+6 & Câble servo 3 x 0,30 mm\textsuperscript{2}, 5 m, Reely & 1300 $\to$ 2585 & 0,26 & Vocabulaire de câble électrique éloigné du modélisme\\
+7 & Entrée des ménages, tapis antidérapant 50x80 cm & 1560 $\to$ 1920 & 0,22 & Un tapis peut être du mobilier ou du linge de maison\\
+8 & 1/6 Scale, sousaphone en métal, dollhouse, Magideal & 40 $\to$ 1280 & 0,47 & Miniature de maison de poupée : étiquette 40 incohérente\\
+9 & Raccord manchon sanitaire, soudure, tuyau, Magideal & 2583 $\to$ 2585 & 0,46 & Plomberie commune à la piscine et au jardin\\
+10 & Yu Yu Hakusho N°59 & 1160 $\to$ 2280 & 0,36 & Titre seul ; « N°59 » ressemble à un numéro de revue\\
+11 & Figurine Skylanders : Swap Force, Boom Jet & 50 $\to$ 1140 & 0,61 & Figurine de jeu : ambiguïté accessoire / figurine\\
+12 & Ib-Style, extension pour barrière de sécurité & 1320 $\to$ 1302 & 0,28 & Titre seul et court\\
+13 & Cornat Ksdo00 Dolo, abattant WC blanc & 2060 $\to$ 1320 & 0,41 & Marque inconnue, produit absent du vocabulaire de la classe\\
+14 & Console PS3 320 Go + Assassin's Creed & 60 $\to$ 2462 & 0,46 & Lot console et jeu : mélange de deux classes\\
+15 & Magnets Petit Écolier, région « Centre » & 1140 $\to$ 1280 & 0,37 & « magnet » est un terme de 1140, mais le texte est trop court\\
+16 & 30x loupe de poche LED, Jumbo & 2522 $\to$ 1320 & 0,33 & Produit sans classe évidente, texte traduit\\
+17 & Bateaux 629, votre voilier de croisière pour moins de 20\,000 & 2280 $\to$ 1302 & 0,32 & Le sujet nautique l'emporte sur la nature de revue\\
+18 & Toothpaste dispenser, wall mount, bathroom rack & 2582 $\to$ 1560 & 0,48 & Étiquette douteuse, texte anglais\\
+19 & Le Nouvel Observateur N°2032, 16 au 22/10/2003 & 2403 $\to$ 2280 & 0,83 & Revue ancienne vendue comme livre : étiquette ambiguë\\
+20 & Stylistique pratique du commentaire & 2705 $\to$ 10 & 0,48 & Titre seul, livres neufs et d'occasion confondus\\
+\bottomrule
+\end{tabularx}}
+
+\textbf{Bilan.} Dix erreurs sur vingt portent sur des produits sans description (cas 3, 10 à 15, 17, 19, 20) : la désignation seule est souvent trop courte pour trancher. Par famille, on trouve 6 confusions dans l'univers jeux, jouets, figurines et consoles (1, 8, 11, 14, 15 et le modélisme du cas 6), 5 entre livres et revues (3, 10, 17, 19, 20), 7 dans l'univers maison, jardin et puériculture (4, 5, 7, 9, 12, 13, 18) et 2 cas isolés (2, 16). Quatre erreurs (4, 8, 16, 18) viennent plutôt d'étiquettes discutables que du modèle.
+
+Le modèle hésite : 17 erreurs sur 20 ont une confiance inférieure à 0,6, et la plus forte est de 0,83 (cas 19). Une calibration, ou un seuil de confiance qui renvoie les cas douteux à un humain, serait donc utile. La troncature à 128 tokens ne semble pas être la cause principale ici, puisque la moitié des erreurs sont des textes très courts. L'action corrective la plus rentable est la fusion avec l'image pour les produits sans description.
+
+\section{Limites et pistes}
+\begin{itemize}
+\item Une seule graine et 20\,000 produits : les écarts de moins d'un point sont à interpréter avec prudence.
+\item Troncature à 128 tokens ; tester 256 ou « début et fin du texte ».
+\item Le texte seul dépasse l'image seule de plus de 17 points de F1 pondéré (voir B1) : une fusion multimodale est la suite logique.
+\end{itemize}
+Reproductibilité : \texttt{python -m src.data.split}, \texttt{python -m src.nlp.baseline}, \texttt{python -m src.nlp.finetune} (configuration \texttt{configs/default.yaml}, graine 42).
+\end{document}

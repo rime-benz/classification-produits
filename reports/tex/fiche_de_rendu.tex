@@ -1,0 +1,47 @@
+\input{preamble}
+\geometry{margin=2.4cm}
+\begin{document}
+\entete{Fiche de rendu}
+\thispagestyle{fancy}
+{\LARGE\bfseries Fiche de rendu\par}
+{\large Classification multimodale de produits e-commerce (Rakuten France)\par}
+\vspace{4pt}
+
+\begin{tabularx}{\textwidth}{@{}>{\bfseries}p{3.6cm}X@{}}
+\toprule
+Nom, prénom & Benzouine Rime\\
+Modules traités & B1 (vision par ordinateur : ViT) et B2 (traitement du langage)\\
+Dépôt Git & \texttt{https://github.com/rime-benz/classification-produits}\\
+Échantillon & 20\,000 produits, découpage stratifié 70/15/15 (graine 42), identique pour B1 et B2\\
+\bottomrule
+\end{tabularx}
+
+\subsection*{Résultats sur le test (3\,000 produits)}
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+Modèle & F1 pondéré & F1 macro & Accuracy\\
+\midrule
+TF-IDF et régression logistique & 0,774 & 0,761 & 0,775\\
+CamemBERT & \textbf{0,814} & \textbf{0,779} & \textbf{0,819}\\
+ResNet-50 & 0,622 & 0,574 & 0,626\\
+ViT-B/16 & 0,643 & 0,594 & 0,647\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection*{Déclaration d'usage de l'IA générative}
+\textbf{Outil utilisé :} Claude (Anthropic), via Claude.ai et Claude Code.
+
+\textbf{Ce que j'ai fait moi-même :}
+\begin{itemize}
+\item choix du sujet, des deux modules traités et du cadre d'évaluation demandé par l'énoncé ;
+\item récupération des données et mise à disposition de mon compte Google Drive et Google Colab pour les calculs ;
+\item création du dépôt GitHub, dépôt des fichiers et commits ;
+\item relecture des rapports, des résultats et des erreurs analysées, et vérification de la cohérence avec les sorties du dépôt.
+\end{itemize}
+
+\textbf{Ce que l'IA a fait :} écriture du code (découpage, nettoyage du texte, TF-IDF, CamemBERT, ResNet-50, ViT, attention rollout), correction de bugs de compatibilité (bibliothèque \texttt{transformers}, chargement des images), lancement des notebooks sur Colab depuis mon navigateur, premiers brouillons des rapports et de l'analyse des erreurs, et mise en page.
+
+\textbf{Vérification :} les chiffres viennent des exécutions réelles (fichiers \texttt{outputs/}), les 7 tests unitaires du dépôt passent, et je relis chaque choix de protocole pour pouvoir l'expliquer.
+\end{document}
