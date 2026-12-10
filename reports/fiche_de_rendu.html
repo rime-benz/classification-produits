@@ -1,0 +1,20 @@
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="style.css"></head><body>
+<h1>Fiche de rendu – Rattrapage MD5</h1>
+<div class="meta">Classification multimodale de produits e-commerce (Rakuten France)</div>
+<table style="width:100%"><tr><th style="width:32%">Nom, prénom</th><td>Rime Benzouine</td></tr>
+<tr><th>Modules traités</th><td>B1 (Computer Vision : ViT) et B2 (NLP)</td></tr>
+<tr><th>Dépôt Git</th><td>URL du dépôt (accès lecture pour l'équipe pédagogique)</td></tr>
+<tr><th>Échantillon</th><td>20 000 produits, découpage stratifié 70/15/15 (seed 42), identique pour B1 et B2</td></tr></table>
+<h2>Résultats (test, 3 000 produits)</h2>
+<table><tr><th>Modèle</th><th>F1 pondéré</th><th>F1 macro</th><th>Accuracy</th></tr>
+<tr><td>TF-IDF + régression logistique</td><td>0,774</td><td>0,761</td><td>0,775</td></tr>
+<tr><td>CamemBERT</td><td>0,814</td><td>0,779</td><td>0,819</td></tr>
+<tr><td>ResNet-50</td><td>0,622</td><td>0,574</td><td>0,626</td></tr>
+<tr><td>ViT-B/16</td><td>0,643</td><td>0,594</td><td>0,647</td></tr></table>
+<h2>Déclaration d'usage de l'IA générative</h2>
+<p><b>Outil :</b> Claude (Anthropic), via claude.ai / Claude Code.<br>
+<b>Tâches réalisées avec l'IA :</b> écriture du squelette du code (découpage, nettoyage de texte, entraînement TF-IDF, CamemBERT, ResNet-50, ViT, attention rollout), correction de bugs de compatibilité (transformers v5), exécution des entraînements sur Google Colab, premiers brouillons des rapports et des figures.<br>
+<b>Tâches réalisées par moi :</b> choix du sujet et des modules, apport des données, relecture et exécution du code, <span class="todo" style="display:inline">à compléter : analyse et commentaire des 20 erreurs de texte, des 20 erreurs d'images et des cartes d'attention, relecture et réécriture finale des rapports</span>.<br>
+<b>Vérification :</b> les résultats chiffrés proviennent des exécutions réelles (fichiers <code>outputs/</code>) ; les 7 tests unitaires du dépôt passent ; je peux expliquer chaque choix de protocole.</p>
+<p class="meta">Archive : BENZOUINE_Rime_Rattrapage_MD5_B.zip – à déposer avant le 13/12/2026 à 17h00.</p>
+</body></html>

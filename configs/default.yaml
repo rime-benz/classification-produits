@@ -1,0 +1,53 @@
+seed: 42
+
+paths:
+  raw_dir: data/raw            # X_train.csv, Y_train.csv, images/image_train/
+  splits_csv: data/splits.csv  # découpage commun B1 et B2
+  output_dir: outputs
+
+data:
+  sample_size: 20000           # sous-échantillon stratifié (>= 20 000 exigé), mettre null pour tout le jeu
+  require_images: true         # ne garde que les produits dont l'image est présente
+  val_size: 0.15
+  test_size: 0.15
+
+nlp:
+  baseline:
+    model: logreg              # logreg | linearsvc
+    max_features: 200000
+    ngram_range: [1, 2]
+    C: 10.0
+    class_weight: balanced
+  transformer:
+    model_name: camembert-base
+    max_length: 128            # voir reports : choix justifié par la distribution des longueurs
+    batch_size: 32
+    epochs: 4
+    lr: 3.0e-5
+    weight_decay: 0.01
+    warmup_ratio: 0.1
+    class_weighting: true      # perte pondérée (poids inverses sqrt de la fréquence)
+    fp16: true
+
+vision:
+  image_size: 224
+  num_workers: 2
+  cnn:
+    arch: resnet50
+    batch_size: 64
+    epochs: 8
+    lr: 1.0e-3                 # tête
+    backbone_lr: 1.0e-4
+    weight_decay: 1.0e-4
+  vit:
+    model_name: google/vit-base-patch16-224
+    batch_size: 32
+    epochs: 8
+    lr: 3.0e-5
+    layerwise_decay: 0.75
+    weight_decay: 0.05
+    warmup_ratio: 0.1
+  class_weighting: true
+  label_smoothing: 0.1
+  attention:
+    n_images: 8
