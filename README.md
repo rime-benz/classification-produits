@@ -105,7 +105,7 @@ au module B3 (non traité ici).
 
 
 ## Rapports et scripts
-- `reports/` : rapports B1/B2 et fiche de rendu (HTML source + PDF), `reports/figures/`.
+- `reports/` : rapports B1/B2 et fiche de rendu, `reports/figures/`.
 - `scripts/make_figures.py` : figures des rapports ; `scripts/resume_resultats.py outputs` : confusions principales par modèle.
 
 Résultats test (3 000 produits) : TF-IDF 0,774 · CamemBERT 0,814 · ResNet-50 0,622 · ViT 0,643 (F1 pondéré).
